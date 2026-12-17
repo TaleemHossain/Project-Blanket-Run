@@ -9,7 +9,7 @@ const initialRequests = [
   {
     id: 1,
     title: 'Winter blankets',
-    org: 'Sujapur',
+    org: 'Harbor House',
     amount: 24,
     original: 40,
     distance: '1.2 mi',
