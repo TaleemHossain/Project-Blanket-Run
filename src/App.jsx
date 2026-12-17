@@ -1,5 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import './style.css';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+
+maplibregl.setWorkerUrl(workerUrl);
+
+// -----------------------------------------------------------------------------
+// Map API
+// -----------------------------------------------------------------------------
+
+const mapApiKey = import.meta.env.VITE_LOCATION_API_KEY;
+const region = import.meta.env.VITE_LOCATION_REGION;
+const styleUrl = `https://maps.geo.${region}.amazonaws.com/v2/styles/Standard/descriptor?key=${mapApiKey}`;
 
 // -----------------------------------------------------------------------------
 // Demo data
@@ -172,6 +185,265 @@ function SectionIntro({ title, subtitle, action }) {
 // Authentication screen
 // -----------------------------------------------------------------------------
 
+function LocationPicker({ selectedLocation, onConfirm }) {
+  const mapContainerRef = useRef(null);
+  const mapRef = useRef(null);
+
+  const [query, setQuery] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestionError, setSuggestionError] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [candidateLabel, setCandidateLabel] = useState('');
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapStart, setMapStart] = useState(
+    selectedLocation
+      ? [selectedLocation.longitude, selectedLocation.latitude]
+      : [151.2093, -33.8688],
+  );
+  const [mapCenter, setMapCenter] = useState(selectedLocation);
+  const searchBiasRef = useRef(mapStart);
+
+  // Get Current Location
+  function chooseCurrentLocation() {
+    setSuggestionError('');
+
+    if (!navigator.geolocation) {
+      setSuggestionError('Location is unavailable in this browser.');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const position = [coords.longitude, coords.latitude];
+
+        setCandidateLabel('Current location');
+        setMapStart(position);
+        setMapCenter({
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+        });
+        setShowSuggestions(false);
+        setMapOpen(true);
+        searchBiasRef.current = position;
+      },
+      () => setSuggestionError('Allow location access, or search for a place.'),
+    );
+  }
+
+  // Ask Amazon Location for suggestions after the user pauses typing.
+  useEffect(() => {
+    const text = query.trim();
+
+    if (text.length < 3) {
+      setSuggestions([]);
+      setSuggestionError('');
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      try {
+        setSuggestionError('');
+
+        const response = await fetch(
+          `https://places.geo.${region}.amazonaws.com/v2/suggest?key=${encodeURIComponent(mapApiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              QueryText: text,
+              MaxResults: 5,
+              AdditionalFeatures: ['Core'],
+              BiasPosition: searchBiasRef.current,
+            }),
+          },
+        );
+
+        const responseText = await response.text();
+        console.log('Suggest response:', response.status, responseText);
+
+        const data = responseText ? JSON.parse(responseText) : {};
+
+        if (!response.ok) {
+          throw new Error(
+            data.Message || data.message || `Search failed (${response.status})`,
+          );
+        }
+
+        setSuggestions(data.ResultItems || []);
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          setSuggestionError(error.message);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  // Open the mini-map around the selected suggestion.
+  function chooseSuggestion(place) {
+    const position = place.Place?.Position || place.Position;
+
+    if (!position) {
+      setSuggestionError('This suggestion has no map coordinates. Try another.');
+      return;
+    }
+
+    setQuery(place.Title);
+    setSuggestions([]);
+    setMapStart(position); // AWS coordinates are [longitude, latitude]
+    setMapCenter({ longitude: position[0], latitude: position[1] });
+    setMapOpen(true);
+    setCandidateLabel(place.Title);
+    setShowSuggestions(false);
+  }
+
+  // Create and clean up the MapLibre map when the mini-map opens/closes.
+  useEffect(() => {
+    if (!mapOpen || !mapContainerRef.current) return;
+
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: styleUrl,
+      center: mapStart,
+      zoom: 15,
+    });
+
+    mapRef.current = map;
+    map.addControl(new maplibregl.NavigationControl(), 'top-left');
+
+    // The pin is fixed over the map. Moving the map changes the pin's location.
+    map.on('moveend', () => {
+      const center = map.getCenter();
+      setMapCenter({
+        latitude: center.lat,
+        longitude: center.lng,
+      });
+    });
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [mapOpen, mapStart]);
+
+  function confirmLocation() {
+    if (!mapRef.current) return;
+
+    const center = mapRef.current.getCenter();
+
+    onConfirm({
+      latitude: center.lat,
+      longitude: center.lng,
+      label: candidateLabel || query,
+    });
+
+    setMapOpen(false);
+  }
+
+  return (
+    <div className="location-search-wrap">
+      <div className="location-searchbar">
+        <span className="location-search-icon">⌕</span>
+        <input
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setShowSuggestions(true);
+          }}
+          onFocus={() => setShowSuggestions(true)}
+          placeholder="Search for a place or address"
+          aria-label="Search for a location"
+        />
+      </div>
+
+      {showSuggestions && (
+        <div className="location-suggestions">
+          <button
+            className="location-suggestion current-location-suggestion"
+            type="button"
+            onClick={chooseCurrentLocation}
+          >
+            <span className="location-suggestion-icon">⌖</span>
+            <span>
+              <b>Use my current location</b>
+              <small>Find me on the map</small>
+            </span>
+          </button>
+
+          {suggestions.map((place, index) => (
+            <button
+              className="location-suggestion"
+              key={place.Place?.PlaceId || index}
+              type="button"
+              onClick={() => chooseSuggestion(place)}
+            >
+              <span className="location-suggestion-icon">⌕</span>
+              <span>
+                <b>{place.Title}</b>
+                <small>{place.Place?.Address?.Label || 'Suggested place'}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {suggestionError && <p role="alert">{suggestionError}</p>}
+
+      {selectedLocation && (
+        <div className="confirmed-location">
+          <Icon name="pin" size={16} />
+          <span>
+            <b>Location confirmed</b>
+            <small>
+              Latitude: {selectedLocation.latitude.toFixed(5)} ·
+              Longitude: {selectedLocation.longitude.toFixed(5)}
+            </small>
+          </span>
+        </div>
+      )}
+
+      {mapOpen && (
+        <div
+          className="location-map-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setMapOpen(false);
+          }}
+        >
+          <section
+            className="location-map-popup"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm your location"
+          >
+            <div className="location-map-square">
+              <div ref={mapContainerRef} className="location-map-canvas" />
+              <div className="location-center-pin" aria-hidden="true">📍</div>
+
+              <div className="location-map-footer">
+                <span>
+                  {mapCenter
+                    ? `${mapCenter.latitude.toFixed(5)}, ${mapCenter.longitude.toFixed(5)}`
+                    : 'Move the map to adjust the pin'}
+                </span>
+                <button type="button" onClick={confirmLocation}>
+                  Confirm location
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AuthScreen({
   authMode,
   authRole,
@@ -180,6 +452,8 @@ function AuthScreen({
   onSubmit,
   theme,
   onToggleTheme,
+  selectedLocation,
+  onLocationConfirm,
 }) {
   const isLogin = authMode === 'login';
 
@@ -297,10 +571,10 @@ function AuthScreen({
             </label>
 
             {!isLogin && (
-              <label>
-                Your location
-                <input required placeholder="City or neighborhood" />
-              </label>
+              <LocationPicker
+                selectedLocation={selectedLocation}
+                onConfirm={onLocationConfirm}
+              />
             )}
 
             <fieldset className="role-choice">
@@ -347,68 +621,133 @@ function AuthScreen({
 // Map and dashboard panels
 // -----------------------------------------------------------------------------
 
-function MapArea({ isOrg, onOpenChat, toast }) {
+function MapArea({ onOpenChat, toast }) {
+  const mapContainerRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const userMarkerRef = useRef(null);
+
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+
+    if (!mapApiKey || !region) {
+      console.error(
+        'Missing VITE_LOCATION_API_KEY or VITE_LOCATION_REGION in .env.local',
+      );
+      return;
+    }
+
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: styleUrl,
+      center: [151.2093, -33.8688], // [longitude, latitude]
+      zoom: 10,
+    });
+
+    mapInstanceRef.current = map;
+    map.addControl(new maplibregl.NavigationControl(), 'top-left');
+
+    // Temporary demo markers. Replace these with locations returned by your API.
+    const samplePeople = [
+      {
+        name: 'Maya',
+        type: 'Volunteer',
+        position: [151.215, -33.862],
+        preview: 'Clean wool blankets · 8; Kids’ winter coats · 5',
+      },
+      {
+        name: 'Harbor House',
+        type: 'Organizer',
+        position: [151.195, -33.871],
+        preview: 'Winter blankets · 24 needed',
+      },
+    ];
+
+    samplePeople.forEach((person) => {
+      const markerElement = document.createElement('button');
+      markerElement.type = 'button';
+      markerElement.className = `maplibre-marker ${person.type === 'Volunteer' ? 'volunteer-marker' : 'organizer-marker'
+        }`;
+      markerElement.setAttribute('aria-label', person.name);
+
+      const popupContent = document.createElement('div');
+      const title = document.createElement('strong');
+      const detail = document.createElement('p');
+      title.textContent = person.name;
+      detail.textContent = person.preview;
+      popupContent.append(title, detail);
+
+      const popup = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: 18,
+      }).setDOMContent(popupContent);
+
+      const marker = new maplibregl.Marker({
+        element: markerElement,
+        anchor: 'bottom',
+      })
+        .setLngLat(person.position)
+        .addTo(map);
+
+      markerElement.addEventListener('mouseenter', () => {
+        popup.setLngLat(person.position).addTo(map);
+      });
+      markerElement.addEventListener('mouseleave', () => popup.remove());
+    });
+
+    map.on('error', (event) => {
+      console.error('MapLibre/Amazon Location map error:', event.error);
+    });
+
+    return () => {
+      userMarkerRef.current?.remove();
+      map.remove();
+      mapInstanceRef.current = null;
+    };
+  }, []);
+
+  const showMyLocation = () => {
+    if (!navigator.geolocation) {
+      toast('Location is unavailable in this browser.');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const position = [coords.longitude, coords.latitude];
+        mapInstanceRef.current?.flyTo({ center: position, zoom: 14 });
+
+        if (userMarkerRef.current) {
+          userMarkerRef.current.setLngLat(position);
+        } else if (mapInstanceRef.current) {
+          userMarkerRef.current = new maplibregl.Marker({ color: '#456d9b' })
+            .setLngLat(position)
+            .setPopup(new maplibregl.Popup().setText('You are here'))
+            .addTo(mapInstanceRef.current);
+        }
+      },
+      () => toast('Location permission was not granted.'),
+    );
+  };
+
   return (
     <div className="map-area">
-      <div className="map-canvas" aria-label="Illustrated community map">
-        <div className="map-text map-name-one">OLD TOWN</div>
-        <div className="map-text map-name-two">PEARL DISTRICT</div>
-        <div className="map-text map-name-three">WATERFRONT</div>
-        <div className="map-river" />
-        <div className="map-park park-one" />
-        <div className="map-park park-two" />
-        <div className="map-road road-h1" />
-        <div className="map-road road-h2" />
-        <div className="map-road road-h3" />
-        <div className="map-road road-v1" />
-        <div className="map-road road-v2" />
-        <div className="map-road road-v3" />
-        <div className="map-road road-diag" />
+      <div
+        ref={mapContainerRef}
+        className="map-canvas maplibre-canvas"
+        aria-label="Community map"
+      />
 
-        {people.map((person, index) => (
-          <button
-            key={person.name}
-            className={`map-marker ${index === 3 ? 'you-marker' : ''}`}
-            title={person.name}
-            style={{ left: `${person.x}%`, top: `${person.y}%` }}
-            onClick={() =>
-              toast(
-                person.name === 'You'
-                  ? 'This is your current location.'
-                  : `${person.name} is nearby.`,
-              )
-            }
-          >
-            <span className="marker-icon">
-              <Icon
-                name={index === 3 ? 'user' : isOrg ? 'box' : 'heart'}
-                size={16}
-              />
-            </span>
-            <span className="marker-label">{person.name}</span>
-          </button>
-        ))}
-
-        <div className="map-legend">
-          <span>
-            <i className="legend-dot volunteer-dot" /> Volunteers
-          </span>
-          <span>
-            <i className="legend-dot org-dot" /> Organizations
-          </span>
-          <span>
-            <i className="legend-dot you-dot" /> You
-          </span>
-        </div>
-
-        <button
-          className="locate-button"
-          onClick={() => toast('Showing your approximate area.')}
-        >
-          <Icon name="pin" />
-          <span>My location</span>
-        </button>
+      <div className="map-legend" aria-label="Map legend">
+        <span><i className="legend-dot volunteer-dot" /> Volunteers</span>
+        <span><i className="legend-dot org-dot" /> Organizers</span>
+        <span><i className="legend-dot you-dot" /> Your location</span>
       </div>
+
+      <button className="locate-button" type="button" onClick={showMyLocation}>
+        <Icon name="pin" />
+        <span>My location</span>
+      </button>
 
       <button className="floating-chat" onClick={onOpenChat}>
         <Icon name="chat" />
@@ -416,6 +755,7 @@ function MapArea({ isOrg, onOpenChat, toast }) {
         <i>2</i>
       </button>
     </div>
+
   );
 }
 
@@ -1189,6 +1529,7 @@ function CommunityModal({
 export default function App() {
   // Authentication and theme state.
   const [signedIn, setSignedIn] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState(null);
   const [theme, setTheme] = useState(
     () => localStorage.getItem('blanket-run-theme') || 'day',
   );
@@ -1232,6 +1573,10 @@ export default function App() {
 
   const handleSignIn = (event) => {
     event.preventDefault();
+    if (authMode === 'register' && !selectedLocation) {
+      toast('Choose and confirm your location first.');
+      return;
+    }
     setRole(authRole);
     setSignedIn(true);
     setPanel(authRole === 'Organizer' ? 'My requests' : 'Requests');
@@ -1369,6 +1714,8 @@ export default function App() {
         onSubmit={handleSignIn}
         theme={theme}
         onToggleTheme={toggleTheme}
+        selectedLocation={selectedLocation}
+        onLocationConfirm={setSelectedLocation}
       />
     );
   }
