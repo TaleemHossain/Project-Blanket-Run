@@ -1,0 +1,15 @@
+app:
+  aws:
+    region: ${AWS_REGION:ap-southeast-2}
+    dynamodb:
+      endpoint: ${DYNAMODB_ENDPOINT:http://localhost:8000}
+      table-prefix: ${DYNAMODB_TABLE_PREFIX:local_}
+    s3:
+      local-storage-dir: ${LOCAL_STORAGE_DIR:/tmp/blanket-run-uploads}
+  auth:
+    mode: local
+    jwt-secret: ${LOCAL_JWT_SECRET:local-dev-only-secret-key-change-in-prod-minimum-32-bytes}
+    jwt-expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+    refresh-expiration-seconds: ${REFRESH_EXPIRATION_SECONDS:604800}
+    require-organizer-invite: ${REQUIRE_ORGANIZER_INVITE:false}
+    organizer-invite-codes: ${ORGANIZER_INVITE_CODES:}

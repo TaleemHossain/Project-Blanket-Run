@@ -1,0 +1,18 @@
+app:
+  aws:
+    region: ${AWS_REGION:ap-southeast-2}
+    dynamodb:
+      table-prefix: ${DYNAMODB_TABLE_PREFIX:prod_}
+    s3:
+      bucket-name: ${AWS_S3_BUCKET:}
+      presigned-url-expiration-minutes: ${S3_PRESIGN_EXP_MINUTES:10}
+    cognito:
+      user-pool-id: ${COGNITO_USER_POOL_ID:}
+      app-client-id: ${COGNITO_APP_CLIENT_ID:}
+  auth:
+    mode: ${AUTH_MODE:cognito}
+    jwt-secret: ${JWT_SECRET:}
+    jwt-expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+    refresh-expiration-seconds: ${REFRESH_EXPIRATION_SECONDS:604800}
+    require-organizer-invite: ${REQUIRE_ORGANIZER_INVITE:false}
+    organizer-invite-codes: ${ORGANIZER_INVITE_CODES:}
