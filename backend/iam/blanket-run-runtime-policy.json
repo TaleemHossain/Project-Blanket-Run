@@ -1,0 +1,50 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DynamoDBRuntimeDataPlane",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:ConditionCheckItem"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Users",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Users/index/*",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_EmailRegistry",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Requests",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Requests/index/*",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Deliveries",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Deliveries/index/*",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Inventory",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Inventory/index/*",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Claims",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Claims/index/*",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Conversations",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Conversations/index/*",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_UserConversations",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_UserConversations/index/*",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Messages",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_Notifications",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_RefreshTokens",
+        "arn:aws:dynamodb:ap-southeast-2:<YOUR_AWS_ACCOUNT_ID>:table/prod_RefreshTokens/index/*"
+      ]
+    },
+    {
+      "Sid": "S3RuntimeImageStorage",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::<YOUR_S3_BUCKET_NAME>/requests/*",
+        "arn:aws:s3:::<YOUR_S3_BUCKET_NAME>/inventory/*"
+      ]
+    }
+  ]
+}
