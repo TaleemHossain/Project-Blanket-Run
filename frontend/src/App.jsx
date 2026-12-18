@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { api, loadAuth, saveAuth, uploadImage } from './api';
 import { createStompClient } from './ws';
 import './style.css';
+
+maplibregl.setWorkerUrl(workerUrl);
 
 const mapApiKey = import.meta.env.VITE_LOCATION_API_KEY;
 const mapRegion = import.meta.env.VITE_LOCATION_REGION || 'ap-southeast-2';
@@ -21,7 +24,7 @@ const FALLBACK_MAP_STYLE = {
 };
 const getMapStyle = () =>
   mapApiKey
-    ? `https://maps.geo.${mapRegion}.amazonaws.com/v2/styles/Standard/descriptor?key=${mapApiKey}`
+    ? `https://maps.geo.${mapRegion}.amazonaws.com/v2/styles/Hybrid/descriptor?key=${mapApiKey}`
     : FALLBACK_MAP_STYLE;
 
 function Icon({ name, size = 18 }) {
