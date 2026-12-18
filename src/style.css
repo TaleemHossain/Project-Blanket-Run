@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&family=Lora:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap');
 
+/* Design tokens and browser defaults */
 :root {
     font-family: 'DM Sans', sans-serif;
     color: #263a34;
@@ -41,6 +42,7 @@ textarea:focus-visible {
     outline-offset: 2px
 }
 
+/* App shell and shared header */
 .app-shell {
     min-height: 100vh;
     background: var(--cream)
@@ -140,7 +142,6 @@ textarea:focus-visible {
 }
 
 .avatar-button,
-.avatar-small,
 .avatar-large {
     border: 0;
     display: grid;
@@ -164,6 +165,7 @@ textarea:focus-visible {
     grid-template-columns: minmax(0, 1fr) 410px
 }
 
+/* Map canvas, markers, and map controls */
 .map-area {
     position: relative;
     overflow: hidden;
@@ -508,6 +510,7 @@ textarea:focus-visible {
   background: #b05c61;
 }
 
+/* Requests, offers, and inventory panel */
 .activity-panel {
     background: #fffefa;
     border-left: 1px solid var(--line);
@@ -877,43 +880,6 @@ textarea:focus-visible {
     margin-top: 2px
 }
 
-.profile-row {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    border: 0;
-    background: transparent;
-    text-align: left;
-    padding: 2px 0;
-    color: var(--ink)
-}
-
-.avatar-small {
-    width: 31px;
-    height: 31px
-}
-
-.profile-row b,
-.profile-row small {
-    display: block
-}
-
-.profile-row b {
-    font-size: 10px
-}
-
-.profile-row small {
-    font-size: 9px;
-    color: #949b91;
-    margin-top: 2px
-}
-
-.profile-chevron {
-    margin-left: auto;
-    color: #a0a69c
-}
-
 .inventory-card {
     display: flex;
     gap: 11px;
@@ -1048,6 +1014,7 @@ textarea:focus-visible {
     margin-top: 4px
 }
 
+/* Profile and chat drawers */
 .scrim {
     position: fixed;
     inset: 0;
@@ -1313,6 +1280,7 @@ textarea:focus-visible {
     font-size: 15px
 }
 
+/* Request and inventory dialogs */
 .modal-backdrop {
     position: fixed;
     z-index: 8;
@@ -1529,6 +1497,7 @@ textarea:focus-visible {
     margin-top: 3px
 }
 
+/* Brief action feedback */
 .toast {
     position: fixed;
     z-index: 10;
@@ -1545,6 +1514,7 @@ textarea:focus-visible {
     animation: pop .18s ease
 }
 
+/* Motion and responsive layout */
 @keyframes slide {
     from {
         transform: translateX(30px);
@@ -1745,6 +1715,7 @@ textarea:focus-visible {
     }
 }
 
+/* Sign-in and registration layout */
 .auth-shell {
     min-height: 100vh;
     display: grid;
@@ -2064,6 +2035,7 @@ textarea:focus-visible {
     }
 }
 
+/* Theme controls and night-mode styles */
 .theme-toggle {
     display: inline-flex;
     align-items: center;
@@ -2348,6 +2320,7 @@ textarea:focus-visible {
     color: #bac4b4
 }
 
+/* Later theme refinements; these override the base styles above. */
 :root {
     font-family: 'Manrope', sans-serif;
     color: #263a3c;
@@ -2709,6 +2682,7 @@ h3,
     }
 }
 
+/* MapLibre popups and location picker */
 .maplibregl-popup-content {
   color: #263a3c;
 }

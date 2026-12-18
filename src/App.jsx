@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './style.css';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -11,8 +11,8 @@ maplibregl.setWorkerUrl(workerUrl);
 // -----------------------------------------------------------------------------
 
 const mapApiKey = import.meta.env.VITE_LOCATION_API_KEY;
-const region = import.meta.env.VITE_LOCATION_REGION;
-const styleUrl = `https://maps.geo.${region}.amazonaws.com/v2/styles/Standard/descriptor?key=${mapApiKey}`;
+const locationRegion = import.meta.env.VITE_LOCATION_REGION;
+const styleUrl = `https://maps.geo.${locationRegion}.amazonaws.com/v2/styles/Standard/descriptor?key=${mapApiKey}`;
 
 // -----------------------------------------------------------------------------
 // Demo data
@@ -79,14 +79,6 @@ const inventorySeed = [
     location: 'My location',
     icon: '♧',
   },
-];
-
-const people = [
-  { x: 22, y: 59, name: 'Maya' },
-  { x: 39, y: 77, name: 'Open Door' },
-  { x: 82, y: 37, name: 'Harbor House' },
-  { x: 84, y: 71, name: 'You' },
-  { x: 61, y: 57, name: 'Northside' },
 ];
 
 // -----------------------------------------------------------------------------
@@ -185,6 +177,7 @@ function SectionIntro({ title, subtitle, action }) {
 // Authentication screen
 // -----------------------------------------------------------------------------
 
+// Search for a place, adjust the center pin, and confirm its coordinates.
 function LocationPicker({ selectedLocation, onConfirm }) {
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
@@ -247,7 +240,7 @@ function LocationPicker({ selectedLocation, onConfirm }) {
         setSuggestionError('');
 
         const response = await fetch(
-          `https://places.geo.${region}.amazonaws.com/v2/suggest?key=${encodeURIComponent(mapApiKey)}`,
+          `https://places.geo.${locationRegion}.amazonaws.com/v2/suggest?key=${encodeURIComponent(mapApiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -444,6 +437,7 @@ function LocationPicker({ selectedLocation, onConfirm }) {
   );
 }
 
+// Sign-in and account creation form.
 function AuthScreen({
   authMode,
   authRole,
@@ -629,7 +623,7 @@ function MapArea({ onOpenChat, toast }) {
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
-    if (!mapApiKey || !region) {
+    if (!mapApiKey || !locationRegion) {
       console.error(
         'Missing VITE_LOCATION_API_KEY or VITE_LOCATION_REGION in .env.local',
       );
@@ -755,7 +749,6 @@ function MapArea({ onOpenChat, toast }) {
         <i>2</i>
       </button>
     </div>
-
   );
 }
 
@@ -858,20 +851,19 @@ function InventoryCard({ item, onRemove, onClaim }) {
   );
 }
 
+// Role-specific tabs for requests, offers, and inventory.
 function ActivityPanel({
-  isOrg,
+  isOrganizer,
   inventory,
   onClaimInventory,
   onCreateModal,
   onDetails,
   onRemoveInventory,
-  onClaimRequest,
-  onOpenProfile,
   panel,
   requests,
-  role,
+  onClaimRequest,
+  myOffers,
   setPanel,
-  claimed,
   tabs,
   toast,
 }) {
@@ -880,7 +872,7 @@ function ActivityPanel({
       <div className="panel-head">
         <div>
           <div className="eyebrow">YOUR COMMUNITY</div>
-          <h2>{isOrg ? 'Organizer Desk' : 'Volunteer Desk'}</h2>
+          <h2>{isOrganizer ? 'Organizer Desk' : 'Volunteer Desk'}</h2>
         </div>
         <button
           className="icon-button search-button"
@@ -909,14 +901,14 @@ function ActivityPanel({
             onClick={() => setPanel(tab)}
           >
             {tab}
-            {tab === 'Requests' && !isOrg && <i>{requests.length}</i>}
+            {tab === 'Requests' && !isOrganizer && <i>{requests.length}</i>}
           </button>
         ))}
       </div>
 
       <div className="panel-content">
         {/* Volunteer request feed */}
-        {panel === 'Requests' && !isOrg && (
+        {panel === 'Requests' && !isOrganizer && (
           <>
             <SectionIntro
               title="Needs near you"
@@ -943,14 +935,14 @@ function ActivityPanel({
         )}
 
         {/* Volunteer offers */}
-        {panel === 'My offers' && !isOrg && (
+        {panel === 'My offers' && !isOrganizer && (
           <>
             <SectionIntro
               title="Your offers"
               subtitle="Every delivery makes a difference."
             />
-            {claimed.length > 0 ? (
-              claimed.map((request, index) => (
+            {myOffers.length > 0 ? (
+              myOffers.map((request, index) => (
                 <article
                   className="request-card offer-card"
                   key={`${request.id}-${index}`}
@@ -990,7 +982,7 @@ function ActivityPanel({
         )}
 
         {/* Volunteer inventory */}
-        {panel === 'My inventory' && !isOrg && (
+        {panel === 'My inventory' && !isOrganizer && (
           <>
             <SectionIntro
               title="Your inventory"
@@ -1017,7 +1009,7 @@ function ActivityPanel({
         )}
 
         {/* Organizer request management */}
-        {panel === 'My requests' && isOrg && (
+        {panel === 'My requests' && isOrganizer && (
           <>
             <SectionIntro
               title="Your requests"
@@ -1068,7 +1060,7 @@ function ActivityPanel({
         )}
 
         {/* Organizer view of volunteer inventory */}
-        {panel === 'Nearby inventory' && isOrg && (
+        {panel === 'Nearby inventory' && isOrganizer && (
           <>
             <SectionIntro
               title="Available nearby"
@@ -1085,7 +1077,7 @@ function ActivityPanel({
         )}
 
         {/* Placeholder for future delivery tracking */}
-        {panel === 'Ongoing' && isOrg && (
+        {panel === 'Ongoing' && isOrganizer && (
           <div className="empty-state">
             <span>✳</span>
             <h3>Deliveries in motion</h3>
@@ -1104,20 +1096,6 @@ function ActivityPanel({
         )}
       </div>
 
-      {/* <div className="panel-bottom">
-        <button
-          className="profile-row"
-          type="button"
-          onClick={onOpenProfile}
-        >
-          <span className="avatar-small">AM</span>
-          <span>
-            <b>Alex Morgan</b>
-            <small>{role} · Portland, OR</small>
-          </span>
-          <span className="profile-chevron">↗</span>
-        </button>
-      </div> */}
     </aside>
   );
 }
@@ -1540,7 +1518,7 @@ export default function App() {
   // Community data and dashboard state.
   const [requests, setRequests] = useState(initialRequests);
   const [inventory, setInventory] = useState(inventorySeed);
-  const [claimed, setClaimed] = useState([]);
+  const [myOffers, setMyOffers] = useState([]);
   const [panel, setPanel] = useState('Requests');
 
   // Drawers, modal state, and transient form values.
@@ -1614,8 +1592,8 @@ export default function App() {
         )
         .filter((request) => request.amount > 0),
     );
-    setClaimed((oldClaimed) => [
-      ...oldClaimed,
+    setMyOffers((previousOffers) => [
+      ...previousOffers,
       {
         ...activeRequest,
         amount: offeredAmount,
@@ -1699,8 +1677,8 @@ export default function App() {
     setAuthMode('login');
   };
 
-  const isOrg = role === 'Organizer';
-  const tabs = isOrg
+  const isOrganizer = role === 'Organizer';
+  const tabs = isOrganizer
     ? ['My requests', 'Nearby inventory', 'Ongoing']
     : ['Requests', 'My offers', 'My inventory'];
 
@@ -1756,27 +1734,24 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main workspace: illustrated map plus the role-specific activity panel. */}
+      {/* Map and role-specific activity panel. */}
       <main className="workspace">
         <MapArea
-          isOrg={isOrg}
           onOpenChat={() => setChatOpen(true)}
           toast={toast}
         />
         <ActivityPanel
-          isOrg={isOrg}
+          isOrganizer={isOrganizer}
           inventory={inventory}
           onClaimInventory={claimInventory}
           onCreateModal={openCreateModal}
           onDetails={openDetails}
           onRemoveInventory={removeInventory}
           onClaimRequest={openClaim}
-          onOpenProfile={() => setProfileOpen(true)}
           panel={panel}
           requests={requests}
-          role={role}
           setPanel={setPanel}
-          claimed={claimed}
+          myOffers={myOffers}
           tabs={tabs}
           toast={toast}
         />
@@ -1788,7 +1763,6 @@ export default function App() {
           onClose={() => setProfileOpen(false)}
           onSignOut={signOut}
           onToast={toast}
-          role={role}
         />
       )}
 
