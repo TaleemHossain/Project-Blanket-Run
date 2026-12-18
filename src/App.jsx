@@ -12,7 +12,7 @@ maplibregl.setWorkerUrl(workerUrl);
 
 const mapApiKey = import.meta.env.VITE_LOCATION_API_KEY;
 const locationRegion = import.meta.env.VITE_LOCATION_REGION;
-const styleUrl = `https://maps.geo.${locationRegion}.amazonaws.com/v2/styles/Standard/descriptor?key=${mapApiKey}`;
+const styleUrl = `https://maps.geo.${locationRegion}.amazonaws.com/v2/styles/Hybrid/descriptor?key=${mapApiKey}`;
 
 // -----------------------------------------------------------------------------
 // Demo data
