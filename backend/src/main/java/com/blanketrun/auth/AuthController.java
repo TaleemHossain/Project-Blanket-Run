@@ -4,6 +4,8 @@ import com.blanketrun.auth.dto.AuthResponse;
 import com.blanketrun.auth.dto.LoginRequest;
 import com.blanketrun.auth.dto.RefreshTokenRequest;
 import com.blanketrun.auth.dto.RegisterRequest;
+import com.blanketrun.auth.dto.ResendCodeRequest;
+import com.blanketrun.auth.dto.VerifyEmailRequest;
 import com.blanketrun.common.ApiResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -26,8 +28,23 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok("Account created successfully", authProvider.register(request)));
+        AuthResponse response = authProvider.register(request);
+        String msg = response.verificationRequired()
+                ? "We sent a verification code to your email."
+                : "Account created successfully";
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(msg, response));
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<ApiResponse<Void>> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        authProvider.verifyEmail(request);
+        return ResponseEntity.ok(ApiResponse.ok("Email verified successfully"));
+    }
+
+    @PostMapping("/resend-code")
+    public ResponseEntity<ApiResponse<Void>> resendCode(@Valid @RequestBody ResendCodeRequest request) {
+        authProvider.resendCode(request);
+        return ResponseEntity.ok(ApiResponse.ok("Verification code resent to your email"));
     }
 
     @PostMapping("/login")

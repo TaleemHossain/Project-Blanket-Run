@@ -1,7 +1,7 @@
 package com.blanketrun.config;
 
+import com.blanketrun.auth.AccessTokenValidator;
 import com.blanketrun.auth.AuthenticatedUser;
-import com.blanketrun.auth.LocalJwtService;
 import com.blanketrun.common.InvalidTokenException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
@@ -25,10 +25,10 @@ import java.util.List;
 @Component
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
-    private final ObjectProvider<LocalJwtService> localJwtServiceProvider;
+    private final ObjectProvider<AccessTokenValidator> tokenValidatorProvider;
 
-    public WebSocketAuthInterceptor(ObjectProvider<LocalJwtService> localJwtServiceProvider) {
-        this.localJwtServiceProvider = localJwtServiceProvider;
+    public WebSocketAuthInterceptor(ObjectProvider<AccessTokenValidator> tokenValidatorProvider) {
+        this.tokenValidatorProvider = tokenValidatorProvider;
     }
 
     @Override
@@ -44,12 +44,12 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                 throw new MessagingException("Missing Bearer token on WebSocket CONNECT");
             }
             String token = authHeader.substring(7).trim();
-            LocalJwtService jwtService = localJwtServiceProvider.getIfAvailable();
-            if (jwtService == null) {
+            AccessTokenValidator tokenValidator = tokenValidatorProvider.getIfAvailable();
+            if (tokenValidator == null) {
                 throw new MessagingException("JWT validation service unavailable");
             }
             try {
-                AuthenticatedUser user = jwtService.parseAndValidate(token);
+                AuthenticatedUser user = tokenValidator.parseAndValidate(token);
                 var auth = new UsernamePasswordAuthenticationToken(
                         user, null, List.of(new SimpleGrantedAuthority("ROLE_" + user.role())));
                 accessor.setUser(auth);

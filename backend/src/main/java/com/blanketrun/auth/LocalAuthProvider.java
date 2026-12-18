@@ -11,6 +11,7 @@ import com.blanketrun.user.User;
 import com.blanketrun.user.UserRepository;
 import com.blanketrun.user.dto.UserProfileResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
+@ConditionalOnExpression("'${app.auth.mode:local}' != 'cognito'")
 public class LocalAuthProvider implements AuthProvider {
 
     private static final List<String> AVATAR_COLORS = List.of("rose", "sage", "gold");

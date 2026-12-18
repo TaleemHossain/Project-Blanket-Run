@@ -7,6 +7,7 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -20,7 +21,8 @@ import java.util.Date;
 import java.util.HexFormat;
 
 @Service
-public class LocalJwtService {
+@ConditionalOnExpression("'${app.auth.mode:local}' != 'cognito'")
+public class LocalJwtService implements AccessTokenValidator {
 
     private final SecretKey signingKey;
     private final long accessExpirationSeconds;

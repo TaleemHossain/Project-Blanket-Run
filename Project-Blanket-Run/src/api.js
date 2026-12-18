@@ -113,6 +113,8 @@ export async function uploadImage(file, resourceType) {
 export const api = {
   // Auth
   register: (body) => request('/api/v1/auth/register', { method: 'POST', body: JSON.stringify(body), skipAuth: true }),
+  verifyEmail: (body) => request('/api/v1/auth/verify-email', { method: 'POST', body: JSON.stringify(body), skipAuth: true }),
+  resendCode: (email) => request('/api/v1/auth/resend-code', { method: 'POST', body: JSON.stringify({ email }), skipAuth: true }),
   login: (body) => request('/api/v1/auth/login', { method: 'POST', body: JSON.stringify(body), skipAuth: true }),
   logout: (refreshToken) => request('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) }),
 

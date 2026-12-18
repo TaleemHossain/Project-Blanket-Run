@@ -1,7 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { api, loadAuth, saveAuth, uploadImage } from './api';
 import { createStompClient } from './ws';
 import './style.css';
+
+const mapApiKey = import.meta.env.VITE_LOCATION_API_KEY;
+const mapRegion = import.meta.env.VITE_LOCATION_REGION || 'ap-southeast-2';
+const FALLBACK_MAP_STYLE = {
+  version: 8,
+  sources: {
+    osm: {
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      attribution: '© OpenStreetMap contributors',
+    },
+  },
+  layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
+};
+const getMapStyle = () =>
+  mapApiKey
+    ? `https://maps.geo.${mapRegion}.amazonaws.com/v2/styles/Standard/descriptor?key=${mapApiKey}`
+    : FALLBACK_MAP_STYLE;
 
 function Icon({ name, size = 18 }) {
   const paths = {
@@ -43,16 +64,333 @@ function AuthImage({ objectKey, alt }) {
   return <img src={src} alt={alt || 'Uploaded photo'} style={{ width: '72px', height: '72px', objectFit: 'cover', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.08)' }} />;
 }
 
-function toMapPercent(lat, lng, centerLat, centerLng, idx) {
-  if (lat == null || lng == null) {
-    return { x: 22 + ((idx * 17) % 58), y: 24 + ((idx * 23) % 48) };
+function LocationPicker({ value, selectedLocation, onTextChange, onConfirm }) {
+  const mapContainerRef = useRef(null);
+  const mapRef = useRef(null);
+
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestionError, setSuggestionError] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [candidateLabel, setCandidateLabel] = useState('');
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapStart, setMapStart] = useState(
+    selectedLocation
+      ? [selectedLocation.longitude, selectedLocation.latitude]
+      : [151.2093, -33.8688],
+  );
+  const [mapCenter, setMapCenter] = useState(selectedLocation);
+  const searchBiasRef = useRef(mapStart);
+
+  function chooseCurrentLocation() {
+    setSuggestionError('');
+    if (!navigator.geolocation) {
+      setSuggestionError('Location is unavailable in this browser.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const position = [coords.longitude, coords.latitude];
+        setCandidateLabel(value?.trim() || 'Current location');
+        setMapStart(position);
+        setMapCenter({ latitude: coords.latitude, longitude: coords.longitude });
+        setShowSuggestions(false);
+        setMapOpen(true);
+        searchBiasRef.current = position;
+      },
+      () => setSuggestionError('Allow location access, or type your city/address.'),
+    );
   }
-  const dx = ((lng - centerLng) / 0.04) * 32;
-  const dy = ((centerLat - lat) / 0.03) * 28;
-  return {
-    x: Math.max(12, Math.min(86, 50 + dx)),
-    y: Math.max(18, Math.min(78, 48 + dy)),
-  };
+
+  useEffect(() => {
+    const text = (value || '').trim();
+    if (!mapApiKey || text.length < 3) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        setSuggestionError('');
+        const response = await fetch(
+          `https://places.geo.${mapRegion}.amazonaws.com/v2/suggest?key=${encodeURIComponent(mapApiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              QueryText: text,
+              MaxResults: 5,
+              AdditionalFeatures: ['Core'],
+              BiasPosition: searchBiasRef.current,
+            }),
+          },
+        );
+        const responseText = await response.text();
+        const data = responseText ? JSON.parse(responseText) : {};
+        if (!response.ok) {
+          throw new Error(data.Message || data.message || `Search failed (${response.status})`);
+        }
+        setSuggestions(data.ResultItems || []);
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          setSuggestionError(error.message);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [value]);
+
+  function chooseSuggestion(place) {
+    const position = place.Place?.Position || place.Position;
+    if (!position) {
+      setSuggestionError('This suggestion has no map coordinates. Try another.');
+      return;
+    }
+    onTextChange(place.Title);
+    setSuggestions([]);
+    setMapStart(position);
+    setMapCenter({ longitude: position[0], latitude: position[1] });
+    setMapOpen(true);
+    setCandidateLabel(place.Title);
+    setShowSuggestions(false);
+  }
+
+  useEffect(() => {
+    if (!mapOpen || !mapContainerRef.current) return;
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: getMapStyle(),
+      center: mapStart,
+      zoom: 15,
+    });
+    mapRef.current = map;
+    map.addControl(new maplibregl.NavigationControl(), 'top-left');
+    map.on('moveend', () => {
+      const center = map.getCenter();
+      setMapCenter({ latitude: center.lat, longitude: center.lng });
+    });
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [mapOpen, mapStart]);
+
+  function confirmLocation() {
+    if (!mapRef.current) return;
+    const center = mapRef.current.getCenter();
+    const label = candidateLabel || value?.trim() || 'Selected location';
+    onTextChange(label);
+    onConfirm({ latitude: center.lat, longitude: center.lng, label });
+    setMapOpen(false);
+  }
+
+  return (
+    <div className="location-search-wrap">
+      <div className="location-searchbar">
+        <span className="location-search-icon">⌕</span>
+        <input
+          required
+          value={value}
+          onChange={(event) => {
+            const nextVal = event.target.value;
+            onTextChange(nextVal);
+            setShowSuggestions(true);
+            if (!mapApiKey || nextVal.trim().length < 3) {
+              setSuggestions([]);
+              setSuggestionError('');
+            }
+          }}
+          onFocus={() => setShowSuggestions(true)}
+          placeholder="Search for a place or city"
+          aria-label="Search for a location"
+        />
+      </div>
+
+      {showSuggestions && (
+        <div className="location-suggestions">
+          <button
+            className="location-suggestion current-location-suggestion"
+            type="button"
+            onClick={chooseCurrentLocation}
+          >
+            <span className="location-suggestion-icon">⌖</span>
+            <span>
+              <b>Use my current location</b>
+              <small>Pinpoint on the map</small>
+            </span>
+          </button>
+
+          {suggestions.map((place, index) => (
+            <button
+              className="location-suggestion"
+              key={place.Place?.PlaceId || index}
+              type="button"
+              onClick={() => chooseSuggestion(place)}
+            >
+              <span className="location-suggestion-icon">⌕</span>
+              <span>
+                <b>{place.Title}</b>
+                <small>{place.Place?.Address?.Label || 'Suggested place'}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {suggestionError && <p role="alert">{suggestionError}</p>}
+
+      {selectedLocation && (
+        <div className="confirmed-location">
+          <Icon name="pin" size={16} />
+          <span>
+            <b>Location confirmed</b>
+            <small>
+              Latitude: {selectedLocation.latitude.toFixed(5)} · Longitude: {selectedLocation.longitude.toFixed(5)}
+            </small>
+          </span>
+        </div>
+      )}
+
+      {mapOpen && (
+        <div
+          className="location-map-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setMapOpen(false);
+          }}
+        >
+          <section className="location-map-popup" role="dialog" aria-modal="true" aria-label="Confirm your location">
+            <div className="location-map-square">
+              <div ref={mapContainerRef} className="location-map-canvas" />
+              <div className="location-center-pin" aria-hidden="true">📍</div>
+              <div className="location-map-footer">
+                <span>
+                  {mapCenter
+                    ? `${mapCenter.latitude.toFixed(5)}, ${mapCenter.longitude.toFixed(5)}`
+                    : 'Move the map to adjust the pin'}
+                </span>
+                <button type="button" onClick={confirmLocation}>Confirm location</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MapArea({ user, mapPins, totalUnread, onOpenChat, onLocateMe, onSelectPin, toast }) {
+  const mapContainerRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const markersRef = useRef([]);
+
+  const centerLng = user?.longitude ?? 151.2093;
+  const centerLat = user?.latitude ?? -33.8688;
+
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: getMapStyle(),
+      center: [centerLng, centerLat],
+      zoom: 12,
+    });
+    mapInstanceRef.current = map;
+    map.addControl(new maplibregl.NavigationControl(), 'top-left');
+    map.on('error', (event) => {
+      console.error('MapLibre map error:', event.error);
+    });
+    return () => {
+      markersRef.current.forEach((m) => m.remove());
+      markersRef.current = [];
+      map.remove();
+      mapInstanceRef.current = null;
+    };
+  }, [centerLng, centerLat]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = [];
+
+    mapPins.forEach((p) => {
+      if (p.latitude == null || p.longitude == null) return;
+      const position = [p.longitude, p.latitude];
+
+      if (p.isYou) {
+        const youMarker = new maplibregl.Marker({ color: '#456d9b' })
+          .setLngLat(position)
+          .setPopup(new maplibregl.Popup().setText('You are here'))
+          .addTo(map);
+        markersRef.current.push(youMarker);
+        return;
+      }
+
+      const markerElement = document.createElement('button');
+      markerElement.type = 'button';
+      markerElement.className = `maplibre-marker ${p.role === 'ORGANIZER' ? 'organizer-marker' : 'volunteer-marker'}`;
+      markerElement.setAttribute('aria-label', p.name);
+
+      const popupContent = document.createElement('div');
+      const title = document.createElement('strong');
+      const detail = document.createElement('p');
+      title.textContent = p.name;
+      detail.textContent = `${p.role === 'ORGANIZER' ? 'Organizer' : 'Volunteer'}${p.distance ? ` · ${p.distance}` : ''}`;
+      popupContent.append(title, detail);
+
+      const popup = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: 18,
+      }).setDOMContent(popupContent);
+
+      const marker = new maplibregl.Marker({ element: markerElement, anchor: 'bottom' })
+        .setLngLat(position)
+        .addTo(map);
+
+      markerElement.addEventListener('mouseenter', () => {
+        popup.setLngLat(position).addTo(map);
+      });
+      markerElement.addEventListener('mouseleave', () => popup.remove());
+      markerElement.addEventListener('click', () => {
+        if (onSelectPin) {
+          onSelectPin(p);
+        } else {
+          toast(`${p.name} (${p.distance || 'nearby'})`);
+        }
+      });
+
+      markersRef.current.push(marker);
+    });
+  }, [mapPins, onSelectPin, toast]);
+
+  return (
+    <div className="map-area">
+      <div ref={mapContainerRef} className="map-canvas maplibre-canvas" aria-label="Community map" />
+
+      <div className="map-legend" aria-label="Map legend">
+        <span><i className="legend-dot volunteer-dot" /> Volunteers</span>
+        <span><i className="legend-dot org-dot" /> Organizers</span>
+        <span><i className="legend-dot you-dot" /> Your location</span>
+      </div>
+
+      <button className="locate-button" type="button" onClick={onLocateMe}>
+        <Icon name="pin" />
+        <span>My location</span>
+      </button>
+
+      <button className="floating-chat" type="button" onClick={onOpenChat}>
+        <Icon name="chat" />
+        <span>Messages</span>
+        <i>{totalUnread}</i>
+      </button>
+    </div>
+  );
 }
 
 export default function App() {
@@ -68,7 +406,10 @@ export default function App() {
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authLocation, setAuthLocation] = useState('');
+  const [selectedLocation, setSelectedLocation] = useState(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [pendingVerification, setPendingVerification] = useState(null);
+  const [verificationCode, setVerificationCode] = useState('');
 
   // Domain state
   const [requests, setRequests] = useState([]);
@@ -223,16 +564,36 @@ export default function App() {
     e.preventDefault();
     setAuthBusy(true);
     try {
+      const payload = {
+        name: authName,
+        phone: authPhone,
+        email: authEmail,
+        password: authPassword,
+        location: authLocation || selectedLocation?.label || 'Sydney',
+        latitude: selectedLocation?.latitude,
+        longitude: selectedLocation?.longitude,
+        role: authRole,
+      };
       const data = authMode === 'login'
         ? await api.login({ email: authEmail, password: authPassword })
-        : await api.register({
-            name: authName,
-            phone: authPhone,
-            email: authEmail,
-            password: authPassword,
-            location: authLocation,
-            role: authRole,
-          });
+        : await api.register(payload);
+
+      if (authMode === 'register' && data?.verificationRequired) {
+        setPendingVerification({
+          email: payload.email.trim().toLowerCase(),
+          name: payload.name.trim(),
+          phone: payload.phone.trim(),
+          location: payload.location.trim(),
+          latitude: payload.latitude,
+          longitude: payload.longitude,
+          role: payload.role,
+        });
+        setVerificationCode('');
+        setAuthPassword('');
+        toast('We sent a verification code to your email.');
+        return;
+      }
+
       saveAuth(data);
       setAuth(data);
       setPanel(data.user.role === 'ORGANIZER' ? 'My requests' : 'Requests');
@@ -240,6 +601,41 @@ export default function App() {
       await loadDashboard(data.user);
     } catch (err) {
       toast(err.message || 'Authentication failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyEmail = async (e) => {
+    e.preventDefault();
+    if (!pendingVerification) return;
+    setAuthBusy(true);
+    try {
+      await api.verifyEmail({
+        ...pendingVerification,
+        code: verificationCode.trim(),
+      });
+      setAuthEmail(pendingVerification.email);
+      setPendingVerification(null);
+      setVerificationCode('');
+      setAuthPassword('');
+      setAuthMode('login');
+      toast('Email verified successfully');
+    } catch (err) {
+      toast(err.message || 'Verification failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!pendingVerification) return;
+    setAuthBusy(true);
+    try {
+      await api.resendCode(pendingVerification.email);
+      toast('Verification code resent to your email.');
+    } catch (err) {
+      toast(err.message || 'Could not resend verification code.');
     } finally {
       setAuthBusy(false);
     }
@@ -532,21 +928,27 @@ export default function App() {
 
   const mapPins = useMemo(() => {
     if (!user) return [];
-    const cLat = mapData?.centerLat ?? user.latitude ?? 45.5152;
-    const cLng = mapData?.centerLng ?? user.longitude ?? -122.6784;
     const others = [
       ...(mapData?.volunteers || []).filter((p) => p.userId !== user.userId),
       ...(mapData?.organizers || []).filter((p) => p.userId !== user.userId),
-    ].slice(0, 8);
-    const pins = others.map((p, i) => ({
+    ];
+    const pins = others.map((p) => ({
       id: p.userId,
       name: p.name,
       role: p.role,
       distance: p.distance,
+      latitude: p.latitude,
+      longitude: p.longitude,
       isYou: false,
-      ...toMapPercent(p.latitude, p.longitude, cLat, cLng, i),
     }));
-    pins.push({ id: user.userId, name: 'You', role: user.role, isYou: true, x: 50, y: 48 });
+    pins.push({
+      id: user.userId,
+      name: 'You',
+      role: user.role,
+      latitude: mapData?.centerLat ?? user.latitude ?? -33.8688,
+      longitude: mapData?.centerLng ?? user.longitude ?? 151.2093,
+      isYou: true,
+    });
     return pins;
   }, [mapData, user]);
 
@@ -582,40 +984,89 @@ export default function App() {
               <div className="auth-mobile-brand"><span className="brand-mark"><Icon name="heart" size={20}/></span><b>blanket<span className="brand-light">run</span></b></div>
               <button className="theme-toggle" onClick={() => setTheme(theme === 'day' ? 'night' : 'day')}><span>{theme === 'day' ? '☾' : '☀'}</span>{theme === 'day' ? 'Night' : 'Day'}</button>
             </div>
-            <div className="auth-welcome">
-              <span className="eyebrow">WELCOME TO BLANKET RUN</span>
-              <h2>{authMode === 'login' ? 'Good to have you back.' : 'Let’s make a difference.'}</h2>
-              <p>{authMode === 'login' ? 'Sign in to see how your community can help.' : 'Create an account and find your place in the community.'}</p>
-            </div>
-            <div className="auth-tabs">
-              <button className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>Sign in</button>
-              <button className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>Create account</button>
-            </div>
-            <form className="auth-form" onSubmit={handleAuthSubmit}>
-              {authMode === 'register' && (
-                <>
-                  <label>Your name<input required value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="e.g. Alex Morgan"/></label>
-                  <label>Phone number<input required type="tel" value={authPhone} onChange={(e) => setAuthPhone(e.target.value)} placeholder="(555) 000-0000"/></label>
-                </>
-              )}
-              <label>Email address<input required type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com"/></label>
-              <label>Password<input required type="password" minLength="6" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="At least 6 characters"/></label>
-              {authMode === 'register' && (
-                <>
-                  <label>Your location<input required value={authLocation} onChange={(e) => setAuthLocation(e.target.value)} placeholder="City or neighborhood"/></label>
-                  <fieldset className="role-choice">
-                    <legend>I’m joining as a...</legend>
-                    <div>
-                      <button type="button" className={authRole === 'Volunteer' ? 'selected' : ''} onClick={() => setAuthRole('Volunteer')}><span className="role-choice-icon">♡</span><b>Volunteer</b><small>Share what you can</small></button>
-                      <button type="button" className={authRole === 'Organizer' ? 'selected' : ''} onClick={() => setAuthRole('Organizer')}><span className="role-choice-icon">✳</span><b>Organizer</b><small>Coordinate community needs</small></button>
-                    </div>
-                  </fieldset>
-                </>
-              )}
-              <button className="primary-button full auth-submit" disabled={authBusy}>
-                {authBusy ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create my account'} <Icon name="arrow" size={16}/>
-              </button>
-            </form>
+            {pendingVerification ? (
+              <>
+                <div className="auth-welcome">
+                  <span className="eyebrow">EMAIL VERIFICATION</span>
+                  <h2>Verify your email.</h2>
+                  <p>We sent a verification code to your email. ({pendingVerification.email})</p>
+                </div>
+                <form className="auth-form" onSubmit={handleVerifyEmail}>
+                  <label>
+                    Verification code
+                    <input
+                      required
+                      inputMode="numeric"
+                      value={verificationCode}
+                      onChange={(e) => setVerificationCode(e.target.value)}
+                      placeholder="Enter 6-digit code"
+                    />
+                  </label>
+                  <button className="primary-button full auth-submit" disabled={authBusy}>
+                    {authBusy ? 'Verifying...' : 'Verify Email'} <Icon name="arrow" size={16}/>
+                  </button>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
+                    <button type="button" className="text-button" disabled={authBusy} onClick={handleResendCode}>
+                      Resend Code
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={authBusy}
+                      onClick={() => {
+                        setPendingVerification(null);
+                        setVerificationCode('');
+                        setAuthMode('login');
+                      }}
+                    >
+                      Back to Sign in
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
+                <div className="auth-welcome">
+                  <span className="eyebrow">WELCOME TO BLANKET RUN</span>
+                  <h2>{authMode === 'login' ? 'Good to have you back.' : 'Let’s make a difference.'}</h2>
+                  <p>{authMode === 'login' ? 'Sign in to see how your community can help.' : 'Create an account and find your place in the community.'}</p>
+                </div>
+                <div className="auth-tabs">
+                  <button className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>Sign in</button>
+                  <button className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>Create account</button>
+                </div>
+                <form className="auth-form" onSubmit={handleAuthSubmit}>
+                  {authMode === 'register' && (
+                    <>
+                      <label>Your name<input required value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="e.g. Alex Morgan"/></label>
+                      <label>Phone number<input required type="tel" value={authPhone} onChange={(e) => setAuthPhone(e.target.value)} placeholder="(555) 000-0000"/></label>
+                    </>
+                  )}
+                  <label>Email address<input required type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com"/></label>
+                  <label>Password<input required type="password" minLength="6" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="At least 6 characters"/></label>
+                  {authMode === 'register' && (
+                    <>
+                      <LocationPicker
+                        value={authLocation}
+                        selectedLocation={selectedLocation}
+                        onTextChange={setAuthLocation}
+                        onConfirm={setSelectedLocation}
+                      />
+                      <fieldset className="role-choice">
+                        <legend>I’m joining as a...</legend>
+                        <div>
+                          <button type="button" className={authRole === 'Volunteer' ? 'selected' : ''} onClick={() => setAuthRole('Volunteer')}><span className="role-choice-icon">♡</span><b>Volunteer</b><small>Share what you can</small></button>
+                          <button type="button" className={authRole === 'Organizer' ? 'selected' : ''} onClick={() => setAuthRole('Organizer')}><span className="role-choice-icon">✳</span><b>Organizer</b><small>Coordinate community needs</small></button>
+                        </div>
+                      </fieldset>
+                    </>
+                  )}
+                  <button className="primary-button full auth-submit" disabled={authBusy}>
+                    {authBusy ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create my account'} <Icon name="arrow" size={16}/>
+                  </button>
+                </form>
+              </>
+            )}
             <p className="auth-terms">By continuing, you agree to help make your community a little warmer.</p>
           </div>
         </main>
@@ -637,32 +1088,15 @@ export default function App() {
       </header>
 
       <main className="workspace">
-        <div className="map-area">
-          <div className="map-canvas" aria-label="Illustrated community map">
-            <div className="map-text map-name-one">OLD TOWN</div>
-            <div className="map-text map-name-two">PEARL DISTRICT</div>
-            <div className="map-text map-name-three">WATERFRONT</div>
-            <div className="map-river"/>
-            <div className="map-park park-one"/><div className="map-park park-two"/>
-            <div className="map-road road-h1"/><div className="map-road road-h2"/><div className="map-road road-h3"/>
-            <div className="map-road road-v1"/><div className="map-road road-v2"/><div className="map-road road-v3"/><div className="map-road road-diag"/>
-            {mapPins.map((p) => (
-              <button key={p.id} title={p.name} className={`map-marker ${p.isYou ? 'you-marker' : ''}`} style={{ left: `${p.x}%`, top: `${p.y}%` }} onClick={() => toast(p.isYou ? 'This is your current location.' : `${p.name} (${p.distance || 'nearby'}).`)}>
-                <span className="marker-icon"><Icon name={p.isYou ? 'user' : p.role === 'ORGANIZER' ? 'box' : 'heart'} size={16}/></span>
-                <span className="marker-label">{p.name}</span>
-              </button>
-            ))}
-            <div className="map-legend"><span><i className="legend-dot volunteer-dot"/> Volunteers</span><span><i className="legend-dot org-dot"/> Organizations</span><span><i className="legend-dot you-dot"/> You</span></div>
-            <button className="locate-button" onClick={handleLocateMe}><Icon name="pin"/> <span>My location</span></button>
-            <div className="map-heading">
-              <div className="eyebrow">GOOD THINGS HAPPEN CLOSE TO HOME</div>
-              <h1>Neighbors helping<br/><em>neighbors.</em></h1>
-              <p>There are <strong>{requests.length + inventory.length + deliveries.length} ways</strong> to make a difference nearby.</p>
-            </div>
-          </div>
-          <button className="floating-chat" onClick={() => setChatOpen(true)}><Icon name="chat"/><span>Messages</span><i>{totalUnread}</i></button>
-          <div className="map-attribution">A little kindness goes a long way <span>✳</span></div>
-        </div>
+        <MapArea
+          user={user}
+          mapPins={mapPins}
+          totalUnread={totalUnread}
+          onOpenChat={() => setChatOpen(true)}
+          onLocateMe={handleLocateMe}
+          onSelectPin={(p) => startChatWith(p.id)}
+          toast={toast}
+        />
 
         <aside className="activity-panel">
           <div className="panel-head">

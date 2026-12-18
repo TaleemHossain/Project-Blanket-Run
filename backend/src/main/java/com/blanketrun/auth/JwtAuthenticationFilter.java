@@ -19,10 +19,10 @@ import java.util.List;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final LocalJwtService jwtService;
+    private final AccessTokenValidator tokenValidator;
 
-    public JwtAuthenticationFilter(LocalJwtService jwtService) {
-        this.jwtService = jwtService;
+    public JwtAuthenticationFilter(AccessTokenValidator tokenValidator) {
+        this.tokenValidator = tokenValidator;
     }
 
     @Override
@@ -35,7 +35,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (StringUtils.hasText(header) && header.startsWith("Bearer ")) {
             String token = header.substring(7).trim();
             try {
-                AuthenticatedUser principal = jwtService.parseAndValidate(token);
+                AuthenticatedUser principal = tokenValidator.parseAndValidate(token);
                 var authority = new SimpleGrantedAuthority("ROLE_" + principal.role());
                 var auth = new UsernamePasswordAuthenticationToken(principal, null, List.of(authority));
                 SecurityContextHolder.getContext().setAuthentication(auth);
