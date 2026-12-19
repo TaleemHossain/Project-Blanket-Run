@@ -71,7 +71,11 @@ export async function request(path, options = {}, retryOn401 = true) {
 
   const json = await res.json().catch(() => null);
   if (!res.ok || (json && json.success === false)) {
-    const err = new Error(json?.message || `Request failed (${res.status})`);
+    const fieldDetails = json?.data && typeof json.data === 'object'
+      ? Object.values(json.data).filter((v) => typeof v === 'string').join(', ')
+      : '';
+    const msg = fieldDetails ? `${json?.message || 'Error'}: ${fieldDetails}` : (json?.message || `Request failed (${res.status})`);
+    const err = new Error(msg);
     err.status = res.status;
     err.data = json?.data;
     throw err;

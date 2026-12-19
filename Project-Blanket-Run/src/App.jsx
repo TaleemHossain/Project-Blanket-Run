@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { api, loadAuth, saveAuth, uploadImage } from './api';
 import { createStompClient } from './ws';
 import './style.css';
+
+maplibregl.setWorkerUrl(workerUrl);
 
 const mapApiKey = import.meta.env.VITE_LOCATION_API_KEY;
 const mapRegion = import.meta.env.VITE_LOCATION_REGION || 'ap-southeast-2';
@@ -21,8 +24,31 @@ const FALLBACK_MAP_STYLE = {
 };
 const getMapStyle = () =>
   mapApiKey
-    ? `https://maps.geo.${mapRegion}.amazonaws.com/v2/styles/Standard/descriptor?key=${mapApiKey}`
+    ? `https://maps.geo.${mapRegion}.amazonaws.com/v2/styles/Hybrid/descriptor?key=${mapApiKey}`
     : FALLBACK_MAP_STYLE;
+
+async function reverseGeocode(lat, lng) {
+  if (!mapApiKey) return null;
+  try {
+    const res = await fetch(
+      `https://places.geo.${mapRegion}.amazonaws.com/v2/reverse-geocode?key=${encodeURIComponent(mapApiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ QueryPosition: [lng, lat], MaxResults: 1 }),
+      },
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const item = data.ResultItems?.[0];
+    if (!item) return null;
+    const addr = item.Address || {};
+    const parts = [addr.District || addr.Locality, addr.Region?.Name || addr.Country?.Name].filter(Boolean);
+    return parts.length > 0 ? parts.join(', ') : (addr.Label || item.Title || null);
+  } catch {
+    return null;
+  }
+}
 
 function Icon({ name, size = 18 }) {
   const paths = {
@@ -71,6 +97,7 @@ function LocationPicker({ value, selectedLocation, onTextChange, onConfirm }) {
   const [suggestions, setSuggestions] = useState([]);
   const [suggestionError, setSuggestionError] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [candidateLabel, setCandidateLabel] = useState('');
   const [mapOpen, setMapOpen] = useState(false);
   const [mapStart, setMapStart] = useState(
@@ -87,17 +114,33 @@ function LocationPicker({ value, selectedLocation, onTextChange, onConfirm }) {
       setSuggestionError('Location is unavailable in this browser.');
       return;
     }
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
+      async ({ coords }) => {
         const position = [coords.longitude, coords.latitude];
-        setCandidateLabel(value?.trim() || 'Current location');
+        searchBiasRef.current = position;
         setMapStart(position);
         setMapCenter({ latitude: coords.latitude, longitude: coords.longitude });
+        const resolved = await reverseGeocode(coords.latitude, coords.longitude);
+        const label = resolved || (value?.trim() && value.trim() !== 'Current location' ? value.trim() : null) || 'Current location';
+        setCandidateLabel(label);
+        onTextChange(label);
+        onConfirm({ latitude: coords.latitude, longitude: coords.longitude, label });
+        setLocating(false);
         setShowSuggestions(false);
         setMapOpen(true);
-        searchBiasRef.current = position;
       },
-      () => setSuggestionError('Allow location access, or type your city/address.'),
+      (err) => {
+        setLocating(false);
+        if (err?.code === 1) {
+          setSuggestionError('Location permission denied. Allow browser location access, or search/type your city.');
+        } else if (err?.code === 3) {
+          setSuggestionError('Location request timed out. Try again or search for your city.');
+        } else {
+          setSuggestionError('Unable to detect current location. Search or type your city.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
     );
   }
 
@@ -179,10 +222,16 @@ function LocationPicker({ value, selectedLocation, onTextChange, onConfirm }) {
     };
   }, [mapOpen, mapStart]);
 
-  function confirmLocation() {
+  async function confirmLocation() {
     if (!mapRef.current) return;
     const center = mapRef.current.getCenter();
-    const label = candidateLabel || value?.trim() || 'Selected location';
+    const moved = Math.abs(center.lat - mapStart[1]) > 0.001 || Math.abs(center.lng - mapStart[0]) > 0.001;
+    let label = candidateLabel || value?.trim() || 'Selected location';
+    if (moved || label === 'Current location') {
+      const resolved = await reverseGeocode(center.lat, center.lng);
+      if (resolved) label = resolved;
+    }
+    setCandidateLabel(label);
     onTextChange(label);
     onConfirm({ latitude: center.lat, longitude: center.lng, label });
     setMapOpen(false);
@@ -205,22 +254,24 @@ function LocationPicker({ value, selectedLocation, onTextChange, onConfirm }) {
             }
           }}
           onFocus={() => setShowSuggestions(true)}
+          onBlur={() => setShowSuggestions(false)}
           placeholder="Search for a place or city"
           aria-label="Search for a location"
         />
       </div>
 
       {showSuggestions && (
-        <div className="location-suggestions">
+        <div className="location-suggestions" onMouseDown={(event) => event.preventDefault()}>
           <button
             className="location-suggestion current-location-suggestion"
             type="button"
+            disabled={locating}
             onClick={chooseCurrentLocation}
           >
             <span className="location-suggestion-icon">⌖</span>
             <span>
-              <b>Use my current location</b>
-              <small>Pinpoint on the map</small>
+              <b>{locating ? 'Detecting your location...' : 'Use my current location'}</b>
+              <small>{locating ? 'Waiting for browser location' : 'Pinpoint on the map'}</small>
             </span>
           </button>
 
@@ -872,13 +923,18 @@ export default function App() {
   const handleLocateMe = () => {
     const updateWithCoords = async (lat, lng) => {
       try {
-        const updatedUser = await api.updateLocation({ latitude: lat, longitude: lng });
+        const resolved = await reverseGeocode(lat, lng);
+        const updatedUser = await api.updateLocation({
+          latitude: lat,
+          longitude: lng,
+          ...(resolved ? { location: resolved } : {}),
+        });
         const updatedAuth = { ...auth, user: updatedUser };
         saveAuth(updatedAuth);
         setAuth(updatedAuth);
         const nearby = await api.getNearbyMap(lat, lng);
         setMapData(nearby);
-        toast('Location updated.');
+        toast(resolved ? `Location updated: ${resolved}` : 'Location updated.');
       } catch (err) {
         toast(err.message);
       }
@@ -886,10 +942,11 @@ export default function App() {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => updateWithCoords(pos.coords.latitude, pos.coords.longitude),
-        () => updateWithCoords(user.latitude ?? 45.5152, user.longitude ?? -122.6784)
+        () => toast('Allow browser location access to update your position.'),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
       );
     } else {
-      updateWithCoords(user.latitude ?? 45.5152, user.longitude ?? -122.6784);
+      toast('Location is unavailable in this browser.');
     }
   };
 
@@ -1043,7 +1100,7 @@ export default function App() {
                     </>
                   )}
                   <label>Email address<input required type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com"/></label>
-                  <label>Password<input required type="password" minLength="6" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="At least 6 characters"/></label>
+                  <label>Password<input required type="password" minLength={authMode === 'register' ? 8 : 6} value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder={authMode === 'register' ? '8+ chars (A-z, 0-9, symbol)' : 'Enter your password'}/></label>
                   {authMode === 'register' && (
                     <>
                       <LocationPicker

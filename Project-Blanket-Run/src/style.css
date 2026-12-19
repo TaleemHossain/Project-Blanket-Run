@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&family=Lora:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap');
 
+/* Design tokens and browser defaults */
 :root {
     font-family: 'DM Sans', sans-serif;
     color: #263a34;
@@ -41,6 +42,7 @@ textarea:focus-visible {
     outline-offset: 2px
 }
 
+/* App shell and shared header */
 .app-shell {
     min-height: 100vh;
     background: var(--cream)
@@ -157,6 +159,12 @@ textarea:focus-visible {
     height: 34px
 }
 
+.avatar-small {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0
+}
+
 .workspace {
     height: calc(100vh - 66px);
     min-height: 600px;
@@ -164,6 +172,7 @@ textarea:focus-visible {
     grid-template-columns: minmax(0, 1fr) 410px
 }
 
+/* Map canvas, markers, and map controls */
 .map-area {
     position: relative;
     overflow: hidden;
@@ -508,6 +517,7 @@ textarea:focus-visible {
   background: #b05c61;
 }
 
+/* Requests, offers, and inventory panel */
 .activity-panel {
     background: #fffefa;
     border-left: 1px solid var(--line);
@@ -881,37 +891,50 @@ textarea:focus-visible {
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 9px;
-    border: 0;
-    background: transparent;
+    gap: 11px;
+    border: 1px solid #edede5;
+    border-radius: 10px;
+    background: #fff;
     text-align: left;
-    padding: 2px 0;
-    color: var(--ink)
+    padding: 9px 11px;
+    color: var(--ink);
+    transition: background .15s ease, border-color .15s ease
 }
 
-.avatar-small {
-    width: 31px;
-    height: 31px
+.profile-row:hover {
+    background: #f6f7f1;
+    border-color: #dcded2
+}
+
+.profile-row>span:nth-child(2) {
+    min-width: 0;
+    flex: 1
 }
 
 .profile-row b,
 .profile-row small {
-    display: block
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
 }
 
 .profile-row b {
-    font-size: 10px
+    font-size: 13px;
+    font-weight: 600
 }
 
 .profile-row small {
-    font-size: 9px;
-    color: #949b91;
+    font-size: 11px;
+    color: #848d83;
     margin-top: 2px
 }
 
 .profile-chevron {
     margin-left: auto;
-    color: #a0a69c
+    color: #8f988f;
+    font-size: 14px;
+    flex-shrink: 0
 }
 
 .inventory-card {
@@ -1048,6 +1071,7 @@ textarea:focus-visible {
     margin-top: 4px
 }
 
+/* Profile and chat drawers */
 .scrim {
     position: fixed;
     inset: 0;
@@ -1313,6 +1337,7 @@ textarea:focus-visible {
     font-size: 15px
 }
 
+/* Request and inventory dialogs */
 .modal-backdrop {
     position: fixed;
     z-index: 8;
@@ -1529,6 +1554,7 @@ textarea:focus-visible {
     margin-top: 3px
 }
 
+/* Brief action feedback */
 .toast {
     position: fixed;
     z-index: 10;
@@ -1545,6 +1571,7 @@ textarea:focus-visible {
     animation: pop .18s ease
 }
 
+/* Motion and responsive layout */
 @keyframes slide {
     from {
         transform: translateX(30px);
@@ -1745,6 +1772,7 @@ textarea:focus-visible {
     }
 }
 
+/* Sign-in and registration layout */
 .auth-shell {
     min-height: 100vh;
     display: grid;
@@ -2064,6 +2092,7 @@ textarea:focus-visible {
     }
 }
 
+/* Theme controls and night-mode styles */
 .theme-toggle {
     display: inline-flex;
     align-items: center;
@@ -2348,6 +2377,7 @@ textarea:focus-visible {
     color: #bac4b4
 }
 
+/* Later theme refinements; these override the base styles above. */
 :root {
     font-family: 'Manrope', sans-serif;
     color: #263a3c;
@@ -2617,9 +2647,18 @@ h3,
 
 .theme-night .request-card,
 .theme-night .inventory-card,
+.theme-night .profile-row,
 .theme-night .role-choice button {
     background: #304047;
     border-color: #46585e
+}
+
+.theme-night .profile-row:hover {
+    background: #374951
+}
+
+.theme-night .profile-row small {
+    color: #b7c2bd
 }
 
 .theme-night .request-card h4,
@@ -2709,6 +2748,7 @@ h3,
     }
 }
 
+/* MapLibre popups and location picker */
 .maplibregl-popup-content {
   color: #263a3c;
 }
