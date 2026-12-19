@@ -1,25 +1,33 @@
+ 
 <div align="center">
 
 # 🧣 Blanket Run
 
 ### Warmth is better shared.
 
-A community-driven platform that connects volunteers, local organizers, and people in need — making it easier to request essentials, offer support, and coordinate help in one place.
+**A community-driven platform that connects volunteers, local organizers, and people in need.**
 
-<p>
-  <img src="docs/images/volunteer-hub-dark.webp" alt="Blanket Run volunteer hub showing community requests on an interactive map" width="92%">
-</p>
+Making it easier to request essentials, offer support, and coordinate help — all in one place.
 
-<p>
-  <img alt="React" src="https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react&logoColor=black">
-  <img alt="Vite" src="https://img.shields.io/badge/Build-Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white">
-  <img alt="Spring Boot" src="https://img.shields.io/badge/Backend-Spring%20Boot-6DB33F?style=for-the-badge&logo=springboot&logoColor=white">
-  <img alt="AWS DynamoDB" src="https://img.shields.io/badge/Database-Amazon%20DynamoDB-4053D6?style=for-the-badge&logo=amazondynamodb&logoColor=white">
-  <img alt="Amazon Cognito" src="https://img.shields.io/badge/Auth-Amazon%20Cognito-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white">
-  <img alt="AWS Amplify" src="https://img.shields.io/badge/Deploy-AWS%20Amplify-FF9900?style=for-the-badge&logo=awsamplify&logoColor=white">
-</p>
+<img src="images/volunteer-hub-dark.webp" alt="Blanket Run Volunteer Hub" width="95%">
 
-[Overview](#-about-the-project) · [Features](#-key-features) · [Screenshots](#-screenshots) · [Tech Stack](#-technology-stack) · [Architecture](#-system-architecture) · [Getting Started](#-getting-started)
+<br/>
+
+![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Build-Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Backend-Spring_Boot-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![DynamoDB](https://img.shields.io/badge/Database-Amazon_DynamoDB-4053D6?style=for-the-badge&logo=amazondynamodb&logoColor=white)
+![Cognito](https://img.shields.io/badge/Auth-Amazon_Cognito-DD344C?style=for-the-badge&logo=amazonaws&logoColor=white)
+![Amplify](https://img.shields.io/badge/Hosting-AWS_Amplify-FF9900?style=for-the-badge&logo=awsamplify&logoColor=white)
+
+<br/>
+
+[About](#-about-the-project) •
+[Features](#-key-features) •
+[Screenshots](#-screenshots) •
+[Tech Stack](#-technology-stack) •
+[Architecture](#-system-architecture) •
+[Setup](#-getting-started)
 
 </div>
 
@@ -29,137 +37,195 @@ A community-driven platform that connects volunteers, local organizers, and peop
 
 **Blanket Run** is a community support and resource coordination platform designed to bring people who can help closer to people and organizations that need help.
 
-Local organizers can publish requests for essential resources such as blankets, winter jackets, and footwear. Volunteers can discover nearby requests, offer available items, manage their inventory, and communicate with organizers through the platform.
+Local organizers can publish requests for essential resources such as blankets, winter jackets, footwear, and other necessities. Volunteers can discover nearby requests, offer available items, manage their inventory, and communicate with organizers.
 
-The experience is centered around a location-based community map, with separate workflows for **Volunteers** and **Organizers**.
+The platform provides a location-based community experience with dedicated workflows for two types of users:
 
-> **Our idea:** One community. Small acts. A big difference.
+- **Volunteers:** Discover requests, contribute resources, and support people in need.
+- **Organizers:** Publish resource requirements, coordinate volunteers, and manage community needs.
+
+> One community. Small acts. A big difference.
 
 ## ✨ Key Features
 
-### 🗺️ Location-based Community Map
+### 🗺️ Location-Based Community Map
+
 - Explore community activity through an interactive map.
-- View volunteer and organizer locations with distinct map markers.
-- Find requests and available support around a selected community.
+- View volunteer and organizer locations using distinct map markers.
+- Discover nearby requests and available community support.
+- Navigate the community through a map-first interface.
 
 ### 🤝 Volunteer Hub
-- Browse resource requests posted by organizers.
-- Check the requested quantity and remaining need.
-- Offer help for a request and keep track of contributions.
-- Manage personal inventory and offers.
+
+- Browse resource requests published by organizers.
+- Check requested quantities and remaining requirements.
+- Offer help and track contributions.
+- Manage personal inventory and submitted offers.
 
 ### 📦 Organizer Desk
-- Create requests for items and resources.
-- Specify the item, quantity, and optional details.
-- Review submitted requests and monitor outstanding needs.
+
+- Create requests for essential items and resources.
+- Specify item names, quantities, and additional details.
+- Monitor submitted requests and outstanding requirements.
 - Browse nearby inventory to identify available support.
 
 ### 💬 Community Messaging
-- Open conversations with other community members.
-- Coordinate item availability and delivery details.
-- Keep request-related communication in one place.
 
-### 🔐 Account and Role Management
-- Create an account and sign in.
-- Choose a Volunteer or Organizer role.
-- Use Amazon Cognito as the authentication service.
+- Communicate with other community members.
+- Coordinate resource availability and delivery details.
+- Keep request-related conversations organized.
 
-### 🌓 Interface
-- Responsive, map-first interface.
-- Dark and light appearance options.
-- Dedicated dashboards for each user role.
+### 🔐 Authentication & Role Management
+
+- User registration and sign-in.
+- Separate Volunteer and Organizer experiences.
+- Amazon Cognito integration for authentication and identity management.
+
+### 🌓 User Experience
+
+- Responsive, map-focused interface.
+- Dark and light themes.
+- Dedicated dashboards for different user roles.
+- Simple and accessible community interactions.
+
+---
 
 ## 🖼️ Screenshots
 
-A look at the main Blanket Run workflows.
+Explore the main Blanket Run workflows.
 
-### 1. Create an account
+### 1. Account Creation
 
-<p align="center">
-  <img src="docs/images/signup-screen.webp" alt="Blanket Run account creation screen" width="88%">
-</p>
+<img src="images/signup-screen.webp" alt="Blanket Run account creation screen" width="90%">
 
-### 2. Volunteer hub — discover requests
+### 2. Volunteer Hub — Discover Community Requests
 
-<p align="center">
-  <img src="docs/images/volunteer-hub-dark.webp" alt="Volunteer hub in dark mode with nearby community requests" width="88%">
-</p>
+<img src="images/volunteer-hub-dark.webp" alt="Volunteer hub in dark mode showing nearby community requests" width="90%">
 
-### 3. Organizer desk — manage community needs
+### 3. Organizer Desk — Manage Community Needs
 
-<p align="center">
-  <img src="docs/images/organizer-dashboard.webp" alt="Organizer dashboard showing requests on the community map" width="88%">
-</p>
+<img src="images/organizer-dashboard.webp" alt="Organizer dashboard showing community requests and map" width="90%">
 
-### 4. Post a resource request
+### 4. Post a Resource Request
 
-<p align="center">
-  <img src="docs/images/organizer-create-request.webp" alt="Organizer form for posting a resource request" width="88%">
-</p>
+<img src="images/organizer-create-request.webp" alt="Organizer interface for posting a resource request" width="90%">
 
-### 5. Community messaging
+### 5. Community Messaging
 
-<p align="center">
-  <img src="docs/images/community-messaging.webp" alt="Blanket Run community messaging panel" width="88%">
-</p>
+<img src="images/community-messaging.webp" alt="Blanket Run community messaging interface" width="90%">
 
-### 6. Volunteer hub — light mode
+### 6. Volunteer Hub — Light Mode
 
-<p align="center">
-  <img src="docs/images/volunteer-hub-light.webp" alt="Volunteer hub in light mode" width="88%">
-</p>
+<img src="images/volunteer-hub-light.webp" alt="Volunteer hub in light mode" width="90%">
+
+---
 
 ## 🧰 Technology Stack
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| Frontend | React, Vite, JavaScript, CSS | User interface and client-side interactions |
-| Backend | Java, Spring Boot | REST API and application business logic |
-| Authentication | Amazon Cognito | User sign-up, sign-in, and identity management |
-| Database | Amazon DynamoDB | Persistent application data |
-| Frontend hosting / delivery | AWS Amplify | Frontend build and hosting workflow |
-| Map | MapLibre with map tiles | Map display and location-based interface |
-| Version control | Git and GitHub | Source code management and collaboration |
+| Frontend | React, Vite, JavaScript, CSS | User interface and interactions |
+| Backend | Java, Spring Boot | REST APIs and business logic |
+| Authentication | Amazon Cognito | User authentication and identity management |
+| Database | Amazon DynamoDB | NoSQL data storage |
+| Cloud Hosting | AWS Amplify | Frontend hosting and deployment |
+| Map | MapLibre, Map Tiles | Interactive map and location visualization |
+| Version Control | Git, GitHub | Source code management and collaboration |
 
 ## 🏗️ System Architecture
 
+Blanket Run follows a frontend-backend architecture with AWS-managed authentication, database, and hosting services.
+
 ```mermaid
-flowchart LR
-    U[Volunteer / Organizer] --> FE[React + Vite Frontend]
-    FE --> AUTH[Amazon Cognito]
-    FE --> API[Spring Boot REST API]
-    API --> DB[(Amazon DynamoDB)]
-    AMP[AWS Amplify Hosting] --> FE
+flowchart TB
+    U["👥 Users<br/>Volunteers & Organizers"]
+
+    subgraph AWS["AWS Cloud"]
+        AMP["AWS Amplify<br/>Frontend Hosting"]
+        AUTH["Amazon Cognito<br/>Authentication"]
+        DB[("Amazon DynamoDB<br/>Database")]
+    end
+
+    FE["React + Vite<br/>Frontend Application"]
+    API["Spring Boot<br/>REST API & Business Logic"]
+    MAP["MapLibre<br/>Interactive Community Map"]
+
+    U --> FE
+    AMP --> FE
+    FE --> AUTH
+    FE --> API
+    FE --> MAP
+    API --> DB
+
+    style U fill:#315b50,color:#fff
+    style FE fill:#263b3a,color:#fff
+    style API fill:#315b50,color:#fff
+    style DB fill:#263b3a,color:#fff
+    style AUTH fill:#263b3a,color:#fff
+    style AMP fill:#315b50,color:#fff
+    style MAP fill:#263b3a,color:#fff
 ```
 
-- **React + Vite** provides the web interface.
-- **Amazon Cognito** handles user authentication.
-- **Spring Boot** contains backend APIs and application logic.
-- **Amazon DynamoDB** stores application data.
-- **AWS Amplify** supports the frontend hosting and deployment workflow.
+### Architecture Overview
+
+- **React + Vite:** Provides the frontend interface and user interactions.
+- **Spring Boot:** Handles REST API endpoints, backend operations, and application business logic.
+- **Amazon Cognito:** Manages user authentication and identity.
+- **Amazon DynamoDB:** Stores application data using a managed NoSQL database.
+- **AWS Amplify:** Provides frontend hosting and deployment capabilities.
+- **MapLibre:** Powers the interactive community map.
+
+## 📁 Project Structure
+
+```text
+Project-Blanket-Run/
+│
+├── backend/                  # Spring Boot backend
+│   └── ...
+│
+├── frontend/                 # React + Vite application
+│   └── ...
+│
+├── images/                   # README screenshots
+│   ├── signup-screen.webp
+│   ├── volunteer-hub-dark.webp
+│   ├── organizer-dashboard.webp
+│   ├── organizer-create-request.webp
+│   ├── community-messaging.webp
+│   └── volunteer-hub-light.webp
+│
+├── dist/                     # Build output (if generated)
+├── README.md
+├── API_DOCUMENTATION.md
+├── docker-compose.yml
+├── package-lock.json
+└── .gitignore
+```
 
 ## 🚀 Getting Started
 
+Follow these steps to run the project locally.
+
 ### Prerequisites
 
-Make sure you have the following installed:
+Make sure you have installed:
 
-- Node.js and npm
-- Java Development Kit (JDK)
-- Maven or Gradle, depending on the backend project
-- Git
-- An AWS account with the required Cognito and DynamoDB resources configured
+- [Node.js](https://nodejs.org/)
+- [Java JDK](https://www.oracle.com/java/technologies/downloads/)
+- [Git](https://git-scm.com/)
+- Maven or Gradle, depending on your backend configuration.
+- An AWS account with the required services configured.
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone <YOUR_REPOSITORY_URL>
-cd <YOUR_PROJECT_DIRECTORY>
+cd Project-Blanket-Run
 ```
 
-### 2. Run the frontend
+### 2. Run the Frontend
 
-Go to the directory containing the frontend `package.json`:
+Navigate to the frontend directory:
 
 ```bash
 cd frontend
@@ -167,77 +233,123 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite in your terminal (usually `http://localhost:5173`).
+Open the local URL provided by Vite, usually:
 
-> If your frontend is in the repository root, run the commands there instead of `cd frontend`.
+```text
+http://localhost:5173
+```
 
-### 3. Run the Spring Boot backend
+### 3. Run the Spring Boot Backend
 
-Open the backend directory and run the application using the build tool configured in that project.
-
-For a Maven project:
+Open another terminal from the project root:
 
 ```bash
 cd backend
-./mvnw spring-boot:run
 ```
 
-On Windows:
+For a Maven project using the Maven Wrapper:
+
+**Windows:**
 
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-For a Gradle project, use the Gradle wrapper:
+**Linux / macOS:**
+
+```bash
+./mvnw spring-boot:run
+```
+
+If the project does not contain a Maven Wrapper, use:
+
+```bash
+mvn spring-boot:run
+```
+
+For a Gradle project, use:
 
 ```bash
 ./gradlew bootRun
 ```
 
-Configure the backend's AWS region and DynamoDB access using environment variables or your application's external configuration. Do not commit AWS credentials, Cognito secrets, or other sensitive values to GitHub.
+### 4. Configure AWS Services
 
-### 4. Configure AWS services
+Configure the following AWS resources before running the complete application:
 
-Before running the complete application, configure the relevant AWS resources:
+**Amazon Cognito**
+- Configure a Cognito User Pool.
+- Set up the required application client.
+- Configure authentication settings and application integration.
 
-- **Amazon Cognito:** User Pool, app client, and the authentication settings required by the frontend/backend.
-- **Amazon DynamoDB:** Tables and access permissions required by the Spring Boot application.
-- **AWS Amplify:** Connect the frontend repository and configure its build settings and environment variables.
+**Amazon DynamoDB**
+- Create the required database tables.
+- Configure the AWS region.
+- Provide the backend with appropriate IAM permissions.
 
-Use your actual resource names, regions, and environment variable names in the project configuration. They are intentionally not hard-coded in this README.
+**AWS Amplify**
+- Connect your GitHub repository.
+- Configure the frontend build settings.
+- Set the necessary environment variables.
+- Deploy the frontend application.
 
-## 🔒 Security Notes
+> Keep AWS credentials, passwords, and sensitive configuration in environment variables or secure AWS configuration. Never commit private credentials to GitHub.
 
-- Never push AWS access keys, secret keys, passwords, or private environment files.
-- Keep production configuration outside source control.
-- Apply least-privilege IAM permissions to application resources.
-- Validate and authorize sensitive operations in the backend, not only in the frontend.
-- Enforce delivery confirmation and expiry rules on the server side.
+## 🔒 Security Considerations
 
-## 🛣️ Project Notes
+- Use Amazon Cognito for secure user authentication.
+- Apply least-privilege IAM permissions.
+- Validate incoming requests on the Spring Boot backend.
+- Enforce authorization for sensitive operations.
+- Keep AWS credentials and secrets out of source control.
+- Enforce delivery confirmation and expiry rules on the backend.
 
-The earlier frontend prototype used local sample data and browser state to demonstrate the volunteer and organizer experience. If that prototype code is still present in the current branch, connect its request, inventory, offer/delivery, user, and chat flows to the Spring Boot APIs before treating the application as fully integrated.
+## 🛣️ Future Improvements
 
-The map markers shown in the prototype screenshots are illustrative. Real geocoding, location permissions, and production map data should be configured as part of the deployed application.
+- Real-time location and community activity updates.
+- Enhanced request tracking and delivery verification.
+- Improved inventory and resource matching.
+- Notifications for new requests and offers.
+- Expanded community analytics and reporting.
+- Improved location-based discovery.
 
 ## 🤝 Contributing
 
-Contributions and suggestions are welcome.
+Contributions and suggestions are welcome!
 
 1. Fork the repository.
-2. Create a feature branch: `git checkout -b feature/your-feature`.
-3. Commit your changes: `git commit -m "Add your feature"`.
-4. Push the branch: `git push origin feature/your-feature`.
+2. Create a feature branch:
+
+   ```bash
+   git checkout -b feature/your-feature
+   ```
+
+3. Commit your changes:
+
+   ```bash
+   git commit -m "Add your feature"
+   ```
+
+4. Push your branch:
+
+   ```bash
+   git push origin feature/your-feature
+   ```
+
 5. Open a Pull Request.
 
 ## ❤️ The Purpose
 
-Blanket Run is built around a simple belief: **help should be easier to find, easier to offer, and easier to coordinate.**
+Blanket Run is built around a simple belief:
 
-Every request fulfilled and every small contribution can make a meaningful difference in someone's community.
+**Help should be easier to find, easier to offer, and easier to coordinate.**
+
+Every resource shared, every request fulfilled, and every small contribution can make a meaningful difference in someone's community.
 
 <div align="center">
 
 ### Made for neighbors, by neighbors. ♡
+
+**Blanket Run — Together, we make communities warmer.**
 
 </div>
